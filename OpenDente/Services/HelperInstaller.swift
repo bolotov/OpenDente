@@ -38,7 +38,10 @@ enum HelperInstaller {
 
         log.notice("Helper status before register: \(String(describing: currentStatus), privacy: .public)")
         do {
-            try service.register()
+            // Run synchronous SMAppService registration off the main thread to avoid UI unresponsiveness warnings
+            try DispatchQueue.global(qos: .userInitiated).sync {
+                try service.register()
+            }
             log.notice("Helper daemon registered successfully (status now: \(String(describing: service.status), privacy: .public))")
             return service.status == .enabled
         } catch {
@@ -50,7 +53,9 @@ enum HelperInstaller {
     /// Unregister the helper daemon
     static func unregister() {
         do {
-            try service.unregister()
+            try DispatchQueue.global(qos: .userInitiated).sync {
+                try service.unregister()
+            }
             log.info("Helper daemon unregistered")
         } catch {
             log.error("Failed to unregister helper daemon: \(error.localizedDescription, privacy: .public)")

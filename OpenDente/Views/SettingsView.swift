@@ -26,7 +26,30 @@ struct SettingsView: View {
                 .tabItem { Label("Battery", systemImage: "battery.100percent") }
         }
         .frame(width: 500)
+        .background(
+            WindowAccessor { window in
+                window.level = .floating
+                NSApp.activate(ignoringOtherApps: true)
+                window.makeKeyAndOrderFront(nil)
+            }
+        )
     }
+}
+
+private struct WindowAccessor: NSViewRepresentable {
+    let callback: (NSWindow) -> Void
+
+    func makeNSView(context: Context) -> NSView {
+        let view = NSView()
+        DispatchQueue.main.async {
+            if let window = view.window {
+                callback(window)
+            }
+        }
+        return view
+    }
+
+    func updateNSView(_ nsView: NSView, context: Context) {}
 }
 
 // MARK: - General Tab

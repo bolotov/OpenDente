@@ -140,9 +140,9 @@ struct PowerFlowView: View {
                 }
             }
         }
-        .padding(10)
+        .padding(AppStyle.Padding.powerFlowCard)
         .background(
-            RoundedRectangle(cornerRadius: 8)
+            RoundedRectangle(cornerRadius: AppStyle.CornerRadius.standard)
                 .fill(Color(nsColor: .controlBackgroundColor).opacity(0.5))
         )
     }
@@ -150,19 +150,19 @@ struct PowerFlowView: View {
     // MARK: - No Data View
 
     private var noPowerDataView: some View {
-        HStack(spacing: 8) {
+        HStack(spacing: AppStyle.Spacing.medium) {
             Image(systemName: battery.isPluggedIn ? "bolt.fill" : "battery.75percent")
                 .foregroundStyle(.secondary)
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: AppStyle.Spacing.tiny) {
                 Text(battery.isPluggedIn ? "Plugged In" : "On Battery")
-                    .font(.system(size: 11, weight: .medium))
+                    .font(AppStyle.Typography.subheaderMedium)
                 Text("Power data requires SMC access")
-                    .font(.system(size: 10))
+                    .font(AppStyle.Typography.caption)
                     .foregroundStyle(.secondary)
             }
             Spacer()
             Text("\(battery.percentage)%")
-                .font(.system(size: 14, weight: .semibold, design: .monospaced))
+                .font(AppStyle.Typography.batteryPercentageLarge)
         }
     }
 
@@ -173,7 +173,7 @@ struct PowerFlowView: View {
         HStack(spacing: 0) {
             sourceLabel(icon: "bolt.fill", label: adapterWattsText)
 
-            VStack(spacing: 4) {
+            VStack(spacing: AppStyle.Spacing.compact) {
                 if let systemPower = battery.systemPower, systemPower > 0.1 {
                     flowBar(
                         label: String(format: "%.1f W", systemPower),
@@ -198,7 +198,7 @@ struct PowerFlowView: View {
         let adapterShare = total > 0 ? CGFloat(adapterPower / total) : 0.5
         let batteryShare = total > 0 ? CGFloat(batteryDrain / total) : 0.5
 
-        return VStack(spacing: 4) {
+        return VStack(spacing: AppStyle.Spacing.compact) {
             // Row 1: adapter contribution
             if adapterPower > 0.1 {
                 HStack(spacing: 0) {
@@ -231,7 +231,7 @@ struct PowerFlowView: View {
         HStack(spacing: 0) {
             sourceLabel(icon: batterySourceIcon, label: nil)
 
-            VStack(spacing: 4) {
+            VStack(spacing: AppStyle.Spacing.compact) {
                 if let systemPower = battery.systemPower, systemPower > 0.1 {
                     flowBar(
                         label: String(format: "%.1f W", systemPower),
@@ -262,46 +262,46 @@ struct PowerFlowView: View {
     // MARK: - Components
 
     private func sourceLabel(icon: String, label: String?) -> some View {
-        VStack(spacing: 2) {
+        VStack(spacing: AppStyle.Spacing.tiny) {
             Image(systemName: icon)
-                .font(.system(size: 14))
+                .font(.system(size: AppStyle.IconSize.sourceIcon))
                 .foregroundStyle(.secondary)
             if let label, !label.isEmpty {
                 Text(label)
-                    .font(.system(size: 9, weight: .medium, design: .monospaced))
+                    .font(AppStyle.Typography.microMonospaced)
                     .foregroundStyle(.secondary)
             }
         }
-        .frame(width: 44)
+        .frame(width: AppStyle.Dimensions.sourceLabelWidth)
     }
 
     private func flowBar(label: String, icon: String, color: Color, proportion: CGFloat) -> some View {
-        HStack(spacing: 6) {
+        HStack(spacing: AppStyle.Spacing.standard) {
             Image(systemName: "arrow.right")
-                .font(.system(size: 8))
+                .font(.system(size: AppStyle.IconSize.micro))
                 .foregroundStyle(color.opacity(0.6))
 
             GeometryReader { geo in
                 ZStack(alignment: .leading) {
-                    RoundedRectangle(cornerRadius: 3)
+                    RoundedRectangle(cornerRadius: AppStyle.CornerRadius.small)
                         .fill(color.opacity(0.15))
 
-                    RoundedRectangle(cornerRadius: 3)
+                    RoundedRectangle(cornerRadius: AppStyle.CornerRadius.small)
                         .fill(color.opacity(0.4))
                         .frame(width: max(geo.size.width * proportion, 20))
                 }
                 .overlay(
                     Text(label)
-                        .font(.system(size: 10, weight: .medium, design: .monospaced))
+                        .font(AppStyle.Typography.captionMonospaced)
                         .foregroundStyle(.primary)
                 )
             }
-            .frame(height: 20)
+            .frame(height: AppStyle.Dimensions.flowBarHeight)
 
             Image(systemName: icon)
-                .font(.system(size: 11))
+                .font(.system(size: AppStyle.IconSize.flowBarIcon))
                 .foregroundStyle(.secondary)
-                .frame(width: 20)
+                .frame(width: AppStyle.Dimensions.flowBarHeight)
         }
     }
 

@@ -35,7 +35,6 @@ targets:
         MARKETING_VERSION: "0.1.0"
         CURRENT_PROJECT_VERSION: "1"
         CODE_SIGN_STYLE: Automatic
-        DEVELOPMENT_TEAM: P4D7A49H95
         ENABLE_HARDENED_RUNTIME: true
         COMBINE_HIDPI_IMAGES: true
     entitlements:
@@ -81,7 +80,6 @@ targets:
         PRODUCT_NAME: com.opendente.helper
         SKIP_INSTALL: true
         CODE_SIGN_STYLE: Automatic
-        DEVELOPMENT_TEAM: P4D7A49H95
         ENABLE_HARDENED_RUNTIME: true
         CODE_SIGN_ENTITLEMENTS: OpenDenteHelper/OpenDenteHelper.entitlements
 
@@ -97,4 +95,3 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.opendente.tests
         GENERATE_INFOPLIST_FILE: true
         CODE_SIGN_STYLE: Automatic
-        DEVELOPMENT_TEAM: P4D7A49H95

@@ -1,15 +1,5 @@
 import SwiftUI
 
-private enum Style {
-    static let headerTitleSize: CGFloat = 13
-    static let subheaderSize: CGFloat = 11
-    static let bodySize: CGFloat = 11
-    static let captionSize: CGFloat = 10
-    static let iconSize: CGFloat = 14
-    static let smallIconSize: CGFloat = 10
-    static let popoverWidth: CGFloat = 320
-}
-
 /// Main popover content shown when clicking the status bar icon
 struct PopoverView: View {
     @ObservedObject var battery = BatteryService.shared
@@ -48,67 +38,67 @@ struct PopoverView: View {
     var body: some View {
         VStack(spacing: 0) {
             header
-                .padding(.horizontal, 16)
-                .padding(.top, 12)
-                .padding(.bottom, 8)
+                .padding(.horizontal, AppStyle.Padding.horizontalSection)
+                .padding(.top, AppStyle.Padding.verticalHeaderTop)
+                .padding(.bottom, AppStyle.Padding.verticalHeaderBottom)
 
             Divider()
 
             batteryBar
-                .padding(.horizontal, 16)
-                .padding(.vertical, 12)
+                .padding(.horizontal, AppStyle.Padding.horizontalSection)
+                .padding(.vertical, AppStyle.Padding.verticalBatteryBar)
 
             if settings.showPowerFlow {
                 PowerFlowView(battery: battery.batteryState, mode: charging.mode)
-                    .padding(.horizontal, 16)
-                    .padding(.bottom, 8)
+                    .padding(.horizontal, AppStyle.Padding.horizontalSection)
+                    .padding(.bottom, AppStyle.Padding.verticalHeaderBottom)
             }
 
             if !charging.isHelperInstalled {
                 helperWarning
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 6)
+                    .padding(.horizontal, AppStyle.Padding.horizontalSection)
+                    .padding(.vertical, AppStyle.Padding.verticalWarning)
             }
 
             if charging.systemChargeLimitConflict {
                 systemLimitWarning
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 6)
+                    .padding(.horizontal, AppStyle.Padding.horizontalSection)
+                    .padding(.vertical, AppStyle.Padding.verticalWarning)
             }
 
             Divider()
 
             detailsGrid
-                .padding(.horizontal, 16)
-                .padding(.vertical, 10)
+                .padding(.horizontal, AppStyle.Padding.horizontalSection)
+                .padding(.vertical, AppStyle.Padding.verticalDetails)
 
             Divider()
 
             bottomBar
-                .padding(.horizontal, 16)
-                .padding(.vertical, 8)
+                .padding(.horizontal, AppStyle.Padding.horizontalSection)
+                .padding(.vertical, AppStyle.Padding.verticalBottomBar)
         }
-        .frame(width: 320)
+        .frame(width: AppStyle.Dimensions.popoverWidth)
     }
 
     // MARK: - Header
 
     private var header: some View {
         HStack {
-            VStack(alignment: .leading, spacing: 2) {
+            VStack(alignment: .leading, spacing: AppStyle.Spacing.tiny) {
                 Text("Limit: \(settings.chargeLimit)%")
-                    .font(.system(size: 13, weight: .semibold))
+                    .font(AppStyle.Typography.headerTitle)
                     .foregroundStyle(.primary)
 
-                HStack(spacing: 4) {
+                HStack(spacing: AppStyle.Spacing.compact) {
                     Image(systemName: charging.systemChargeLimitConflict
                           ? "exclamationmark.triangle.fill"
                           : charging.mode.statusBarIcon)
-                        .font(.system(size: 10))
+                        .font(.system(size: AppStyle.IconSize.compact))
                     Text(charging.systemChargeLimitConflict
                          ? "System Limit Active"
                          : charging.mode.displayName)
-                        .font(.system(size: 11))
+                        .font(AppStyle.Typography.bodyCompact)
                 }
                 .foregroundStyle(charging.systemChargeLimitConflict ? .orange : .secondary)
             }
@@ -118,7 +108,7 @@ struct PopoverView: View {
             if charging.mode == .topUp {
                 Button(action: { charging.cancelTopUp() }) {
                     Image(systemName: "xmark.circle")
-                        .font(.system(size: 14))
+                        .font(.system(size: AppStyle.IconSize.headerAction))
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
@@ -127,7 +117,7 @@ struct PopoverView: View {
             } else if charging.mode == .discharging {
                 Button(action: { charging.stopDischarge() }) {
                     Image(systemName: "stop.circle")
-                        .font(.system(size: 14))
+                        .font(.system(size: AppStyle.IconSize.headerAction))
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
@@ -136,7 +126,7 @@ struct PopoverView: View {
             } else {
                 Button(action: { charging.startTopUp() }) {
                     Image(systemName: "arrow.up.to.line.circle")
-                        .font(.system(size: 14))
+                        .font(.system(size: AppStyle.IconSize.headerAction))
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
@@ -145,7 +135,7 @@ struct PopoverView: View {
 
                 Button(action: { charging.startDischarge() }) {
                     Image(systemName: "arrow.down.circle")
-                        .font(.system(size: 14))
+                        .font(.system(size: AppStyle.IconSize.headerAction))
                 }
                 .buttonStyle(.bordered)
                 .controlSize(.small)
@@ -155,7 +145,7 @@ struct PopoverView: View {
 
             SettingsLink {
                 Image(systemName: "gear")
-                    .font(.system(size: 14))
+                    .font(.system(size: AppStyle.IconSize.headerAction))
                     .foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)
@@ -173,36 +163,36 @@ struct PopoverView: View {
             let sailingLower = CGFloat(settings.sailingLowerBound) / 100.0
 
             ZStack(alignment: .leading) {
-                RoundedRectangle(cornerRadius: 6)
+                RoundedRectangle(cornerRadius: AppStyle.CornerRadius.medium)
                     .fill(Color(nsColor: .quaternarySystemFill))
 
-                RoundedRectangle(cornerRadius: 6)
+                RoundedRectangle(cornerRadius: AppStyle.CornerRadius.medium)
                     .fill(batteryColor)
                     .frame(width: width * percentage)
 
                 if settings.sailingModeEnabled {
                     Rectangle()
                         .fill(Color.secondary.opacity(0.3))
-                        .frame(width: 1)
+                        .frame(width: AppStyle.Dimensions.sailingIndicatorWidth)
                         .offset(x: width * sailingLower)
                 }
 
                 Rectangle()
                     .fill(Color.primary.opacity(0.6))
-                    .frame(width: 2)
+                    .frame(width: AppStyle.Dimensions.limitIndicatorWidth)
                     .offset(x: width * limitPosition - 1)
 
                 HStack {
                     modeIcon
-                        .font(.system(size: 11, weight: .bold))
+                        .font(.system(size: AppStyle.IconSize.standard, weight: .bold))
                     Text("\(displayPercentage)%")
-                        .font(.system(size: 12, weight: .semibold, design: .monospaced))
+                        .font(AppStyle.Typography.batteryPercentage)
                 }
                 .foregroundStyle(percentage > 0.3 ? .white : .primary)
-                .padding(.leading, 8)
+                .padding(.leading, AppStyle.Spacing.medium)
             }
         }
-        .frame(height: 28)
+        .frame(height: AppStyle.Dimensions.batteryBarHeight)
     }
 
     @ViewBuilder
@@ -246,7 +236,7 @@ struct PopoverView: View {
         let state = battery.batteryState
         let items = settings.popoverDetailItems
 
-        return VStack(spacing: 6) {
+        return VStack(spacing: AppStyle.Spacing.standard) {
             ForEach(items) { item in
                 if let row = detailValue(for: item, state: state) {
                     detailRow(row.label, value: row.value)
@@ -256,12 +246,12 @@ struct PopoverView: View {
             if !battery.smcAvailable {
                 HStack {
                     Image(systemName: "exclamationmark.triangle")
-                        .font(.system(size: 10))
+                        .font(.system(size: AppStyle.IconSize.compact))
                     Text("SMC not available — detailed data unavailable")
-                        .font(.system(size: 10))
+                        .font(AppStyle.Typography.caption)
                 }
                 .foregroundStyle(.orange)
-                .padding(.top, 4)
+                .padding(.top, AppStyle.Spacing.compact)
             }
         }
     }
@@ -335,11 +325,11 @@ struct PopoverView: View {
     private func detailRow(_ label: String, value: String) -> some View {
         HStack {
             Text(label)
-                .font(.system(size: 11))
+                .font(AppStyle.Typography.bodyCompact)
                 .foregroundStyle(.secondary)
             Spacer()
             Text(value)
-                .font(.system(size: 11, weight: .medium, design: .monospaced))
+                .font(AppStyle.Typography.detailValue)
                 .foregroundStyle(.primary)
         }
     }
@@ -348,9 +338,9 @@ struct PopoverView: View {
 
     private var bottomBar: some View {
         HStack {
-            HStack(spacing: 6) {
+            HStack(spacing: AppStyle.Spacing.standard) {
                 Text("\(settings.chargeLimit)%")
-                    .font(.system(size: 11, weight: .medium, design: .monospaced))
+                    .font(AppStyle.Typography.detailValue)
                     .frame(width: 35)
 
                 Slider(
@@ -369,7 +359,7 @@ struct PopoverView: View {
                 NSApplication.shared.terminate(nil)
             }
             .buttonStyle(.plain)
-            .font(.system(size: 11))
+            .font(AppStyle.Typography.bodyCompact)
             .foregroundStyle(.secondary)
         }
     }
@@ -381,19 +371,19 @@ struct PopoverView: View {
     }
 
     private var helperWarning: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: AppStyle.Spacing.standard) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 10))
+                .font(.system(size: AppStyle.IconSize.compact))
             Text(needsHelperApproval
                  ? "Helper needs approval in System Settings"
                  : "Helper not installed — charging control unavailable")
-                .font(.system(size: 10))
+                .font(AppStyle.Typography.caption)
             Spacer()
             if needsHelperApproval {
                 Button("Approve") {
                     HelperInstaller.openSystemSettings()
                 }
-                .font(.system(size: 10))
+                .font(AppStyle.Typography.caption)
                 .buttonStyle(.bordered)
                 .controlSize(.mini)
             } else {
@@ -402,7 +392,7 @@ struct PopoverView: View {
                         charging.connectToHelper()
                     }
                 }
-                .font(.system(size: Style.captionSize))
+                .font(AppStyle.Typography.caption)
                 .buttonStyle(.bordered)
                 .controlSize(.mini)
             }
@@ -413,17 +403,17 @@ struct PopoverView: View {
     // MARK: - System Limit Warning
 
     private var systemLimitWarning: some View {
-        HStack(spacing: 6) {
+        HStack(spacing: AppStyle.Spacing.standard) {
             Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: 10))
+                .font(.system(size: AppStyle.IconSize.compact))
             Text("macOS Charge Limit is preventing charging")
-                .font(.system(size: 10))
+                .font(AppStyle.Typography.caption)
                 .lineLimit(2)
             Spacer()
             Button("Open") {
                 NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Battery-Settings.extension")!)
             }
-            .font(.system(size: 10))
+            .font(AppStyle.Typography.caption)
             .buttonStyle(.bordered)
             .controlSize(.mini)
         }
