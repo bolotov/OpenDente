@@ -58,7 +58,8 @@ final class HelperClient: @unchecked Sendable {
 
             // Connection permanently lost — attempt reconnection with backoff.
             // The helper is launchd-managed, so it should restart automatically.
-            Task { @MainActor in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
                 self.stopHeartbeat()
                 self.scheduleReconnect()
             }
@@ -71,7 +72,8 @@ final class HelperClient: @unchecked Sendable {
             // and delivered when the helper comes back.
             // We must resync because the fresh helper lost its in-memory state.
             log.warning("XPC connection interrupted — helper crashed, will auto-reconnect")
-            Task { @MainActor in
+            Task { @MainActor [weak self] in
+                guard let self else { return }
                 self.onHelperRestarted?()
             }
         }

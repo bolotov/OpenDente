@@ -159,12 +159,25 @@ final class ChargingManager: ObservableObject {
         }
     }
 
+    /// Re-check helper status (e.g. when popover opens or app becomes active,
+    /// in case the user approved/turned on the helper in System Settings).
+    func checkHelperStatus() {
+        let status = HelperInstaller.status
+        let wasInstalled = isHelperInstalled
+        isHelperInstalled = (status == .enabled)
+
+        if isHelperInstalled && !wasInstalled {
+            log.info("Helper became enabled — connecting and syncing")
+            connectToHelper()
+        }
+    }
+
     /// Query helper version/API and resync charging state.
     /// Called on initial connection and after helper restarts.
     private func syncWithHelper() {
         let client = HelperClient.shared
         client.getChargingAPI { [weak self] api in
-            Task { @MainActor in
+            Task { @MainActor [weak self] in
                 switch api {
                 case "legacy": self?.chargingAPI = .legacy
                 case "tahoe":  self?.chargingAPI = .tahoe
@@ -173,7 +186,7 @@ final class ChargingManager: ObservableObject {
             }
         }
         client.getVersion { [weak self] version in
-            Task { @MainActor in
+            Task { @MainActor [weak self] in
                 self?.helperVersion = version
                 log.info("Helper version: \(version, privacy: .public)")
                 // Reset LED cache — helper may have restarted with default LED state
@@ -717,7 +730,7 @@ final class ChargingManager: ObservableObject {
                 log.info("SMC: inhibit written — waiting for IOKit confirmation")
             } else {
                 log.error("Failed to inhibit charging: \(error ?? "unknown error", privacy: .public)")
-                Task { @MainActor in self?.mode = .idle }
+                Task { @MainActor [weak self] in self?.mode = .idle }
             }
         }
     }
@@ -741,7 +754,7 @@ final class ChargingManager: ObservableObject {
                 log.info("SMC: enable written")
             } else {
                 log.error("Failed to enable charging: \(error ?? "unknown error", privacy: .public)")
-                Task { @MainActor in self?.mode = .idle }
+                Task { @MainActor [weak self] in self?.mode = .idle }
             }
         }
     }
@@ -759,7 +772,7 @@ final class ChargingManager: ObservableObject {
                 log.info("Force discharge: \(enable, privacy: .public)")
             } else {
                 log.error("Failed to set discharge: \(error ?? "unknown error", privacy: .public)")
-                Task { @MainActor in self?.mode = .idle }
+                Task { @MainActor [weak self] in self?.mode = .idle }
             }
         }
     }

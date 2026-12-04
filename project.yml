@@ -3,13 +3,14 @@ options:
   bundleIdPrefix: com.opendente
   deploymentTarget:
     macOS: "14.0"
-  xcodeVersion: "16.0"
+  xcodeVersion: "15.4"
+  projectFormat: "xcode15_3"
   groupSortPosition: top
   generateEmptyDirectories: true
 
 settings:
   base:
-    SWIFT_VERSION: "6.0"
+    SWIFT_VERSION: "5.0"
     MACOSX_DEPLOYMENT_TARGET: "14.0"
     SWIFT_STRICT_CONCURRENCY: minimal
     SWIFT_UPCOMING_FEATURE_GLOBAL_ACTOR_ISOLATED_TYPES_USABILITY: false
@@ -25,8 +26,6 @@ targets:
         excludes:
           - Resources/Assets.xcassets/AppIcon.appiconset
       - path: Shared
-    resources:
-      - path: OpenDente/Resources/Assets.xcassets
     settings:
       base:
         INFOPLIST_FILE: OpenDente/Resources/Info.plist
@@ -73,6 +72,8 @@ targets:
       - path: Shared
       - path: OpenDente/Services/SMCService.swift
       - path: OpenDente/Models/BatteryState.swift
+      - path: OpenDente/Resources/Assets.xcassets
+        buildPhase: resources
     settings:
       base:
         INFOPLIST_FILE: OpenDenteHelper/Info.plist

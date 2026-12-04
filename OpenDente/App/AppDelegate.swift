@@ -57,6 +57,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         setupNotifications()
     }
 
+    func applicationDidBecomeActive(_ notification: Notification) {
+        charging.checkHelperStatus()
+    }
+
     private func setupNotifications() {
         var previousMode: ChargingMode = charging.mode
 
@@ -161,6 +165,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if popover.isShown {
             popover.performClose(nil)
         } else {
+            charging.checkHelperStatus()
             battery.popoverDidOpen()
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
             popover.contentViewController?.view.window?.makeKey()

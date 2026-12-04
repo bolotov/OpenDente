@@ -28,7 +28,11 @@ final class BatteryService: ObservableObject {
     /// Last logged ChargerInhibitReason — only log when it changes
     private var lastLoggedInhibitReason: UInt64?
 
-    init(settings: AppSettings = .shared) {
+    convenience init() {
+        self.init(settings: AppSettings.shared)
+    }
+
+    init(settings: AppSettings) {
         self.settings = settings
     }
 

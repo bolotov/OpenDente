@@ -1,11 +1,20 @@
 import SwiftUI
 
+private enum Style {
+    static let headerTitleSize: CGFloat = 13
+    static let subheaderSize: CGFloat = 11
+    static let bodySize: CGFloat = 11
+    static let captionSize: CGFloat = 10
+    static let iconSize: CGFloat = 14
+    static let smallIconSize: CGFloat = 10
+    static let popoverWidth: CGFloat = 320
+}
+
 /// Main popover content shown when clicking the status bar icon
 struct PopoverView: View {
     @ObservedObject var battery = BatteryService.shared
     @ObservedObject var charging = ChargingManager.shared
     @ObservedObject var settings = AppSettings.shared
-    @Environment(\.openSettings) private var openSettingsAction
 
     private var displayPercentage: Int {
         battery.batteryState.effectivePercentage(useHardware: settings.useHardwareBatteryPercentage)
@@ -144,12 +153,13 @@ struct PopoverView: View {
                 .help("Discharge to Limit")
             }
 
-            Button(action: { openSettings() }) {
+            SettingsLink {
                 Image(systemName: "gear")
                     .font(.system(size: 14))
                     .foregroundStyle(.secondary)
             }
             .buttonStyle(.plain)
+            .help("Settings")
         }
     }
 
@@ -388,9 +398,11 @@ struct PopoverView: View {
                 .controlSize(.mini)
             } else {
                 Button("Install") {
-                    openSettings()
+                    if HelperInstaller.register() {
+                        charging.connectToHelper()
+                    }
                 }
-                .font(.system(size: 10))
+                .font(.system(size: Style.captionSize))
                 .buttonStyle(.bordered)
                 .controlSize(.mini)
             }
@@ -416,12 +428,5 @@ struct PopoverView: View {
             .controlSize(.mini)
         }
         .foregroundStyle(.orange)
-    }
-
-    // MARK: - Actions
-
-    private func openSettings() {
-        openSettingsAction()
-        NSApp.activate()
     }
 }
