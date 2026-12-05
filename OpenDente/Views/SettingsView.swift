@@ -131,9 +131,31 @@ struct GeneralTab: View {
 
 struct NotificationsTab: View {
     @ObservedObject var settings = AppSettings.shared
+    @State private var authorizationStatus: UNAuthorizationStatus = .authorized
 
     var body: some View {
         Form {
+            if authorizationStatus == .denied {
+                Section {
+                    HStack(spacing: 8) {
+                        Image(systemName: "exclamationmark.triangle.fill")
+                            .foregroundStyle(.orange)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Notifications Disabled")
+                                .font(.caption)
+                                .fontWeight(.semibold)
+                            Text("Enable OpenDente in System Settings > Notifications.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        Button("Open Settings") {
+                            openNotificationSettings()
+                        }
+                    }
+                }
+            }
+
             Section {
                 Toggle("Enable Notifications", isOn: $settings.showNotifications)
             }
@@ -146,32 +168,37 @@ struct NotificationsTab: View {
             }
             .disabled(!settings.showNotifications)
 
-            #if DEBUG
             Section("Test") {
                 Button("Send Test Notification") {
                     sendTestNotification()
                 }
+                .disabled(!settings.showNotifications)
             }
-            #endif
         }
         .formStyle(.grouped)
+        .task {
+            await checkAuthorizationStatus()
+        }
     }
 
-    #if DEBUG
+    private func checkAuthorizationStatus() async {
+        let center = UNUserNotificationCenter.current()
+        let settings = await center.notificationSettings()
+        authorizationStatus = settings.authorizationStatus
+    }
+
     private func sendTestNotification() {
-        let content = UNMutableNotificationContent()
-        content.title = "OpenDente Test"
-        content.body = "Notifications are working!"
-        content.sound = .default
-
-        let request = UNNotificationRequest(
-            identifier: "com.opendente.test.\(UUID().uuidString)",
-            content: content,
-            trigger: nil
-        )
-        UNUserNotificationCenter.current().add(request)
+        Task {
+            let result = await NotificationService.shared.sendTestNotification()
+            authorizationStatus = result.status
+        }
     }
-    #endif
+
+    private func openNotificationSettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.preference.notifications") {
+            NSWorkspace.shared.open(url)
+        }
+    }
 }
 
 // MARK: - Charging Tab

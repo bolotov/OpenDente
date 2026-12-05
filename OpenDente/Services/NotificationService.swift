@@ -112,6 +112,52 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
         lastEvent = nil
     }
 
+    /// Sends a test notification and returns whether delivery was scheduled and current permission status.
+    @discardableResult
+    func sendTestNotification() async -> (success: Bool, status: UNAuthorizationStatus) {
+        let center = UNUserNotificationCenter.current()
+        let currentSettings = await center.notificationSettings()
+        var status = currentSettings.authorizationStatus
+
+        if status == .notDetermined {
+            NSApp.setActivationPolicy(.regular)
+            NSApp.activate(ignoringOtherApps: true)
+            do {
+                let granted = try await center.requestAuthorization(options: [.alert, .sound])
+                status = granted ? .authorized : .denied
+                log.info("Requested notification permission: \(granted ? "granted" : "denied", privacy: .public)")
+            } catch {
+                log.error("Notification permission error: \(error.localizedDescription, privacy: .public)")
+            }
+            NSApp.setActivationPolicy(.accessory)
+        }
+
+        guard status == .authorized else {
+            log.warning("Cannot send test notification: authorization status is \(String(describing: status), privacy: .public)")
+            return (false, status)
+        }
+
+        let content = UNMutableNotificationContent()
+        content.title = "OpenDente Test"
+        content.body = "Notifications are working properly!"
+        content.sound = .default
+
+        let request = UNNotificationRequest(
+            identifier: "com.opendente.test.\(UUID().uuidString)",
+            content: content,
+            trigger: nil
+        )
+
+        do {
+            try await center.add(request)
+            log.info("Test notification delivered successfully")
+            return (true, .authorized)
+        } catch {
+            log.error("Failed to deliver test notification: \(error.localizedDescription, privacy: .public)")
+            return (false, .authorized)
+        }
+    }
+
     private func isEnabled(_ event: Event, settings: AppSettings) -> Bool {
         switch event {
         case .chargeLimitReached: return settings.notifyChargeLimitReached

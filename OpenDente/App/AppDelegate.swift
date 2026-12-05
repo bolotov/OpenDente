@@ -30,6 +30,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
         guard !Self.isRunningTests else { return }
 
+        // Ensure notification center delegate is set immediately
+        _ = NotificationService.shared
+
         battery.start()
         charging.start()
 
