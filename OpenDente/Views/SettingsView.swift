@@ -28,9 +28,11 @@ struct SettingsView: View {
         .frame(width: 500)
         .background(
             WindowAccessor { window in
-                window.level = .floating
-                NSApp.activate(ignoringOtherApps: true)
-                window.makeKeyAndOrderFront(nil)
+                if window.level != .floating {
+                    window.level = .floating
+                    NSApp.activate(ignoringOtherApps: true)
+                    window.makeKeyAndOrderFront(nil)
+                }
             }
         )
     }
@@ -195,6 +197,9 @@ struct NotificationsTab: View {
     }
 
     private func openNotificationSettings() {
+        if let url = URL(string: "x-apple.systempreferences:com.apple.Notifications-Settings.extension"), NSWorkspace.shared.open(url) {
+            return
+        }
         if let url = URL(string: "x-apple.systempreferences:com.apple.preference.notifications") {
             NSWorkspace.shared.open(url)
         }

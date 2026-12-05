@@ -59,6 +59,58 @@ struct BatteryState: Equatable {
     let timeToEmpty: Int?            // Minutes
     let timeToFull: Int?             // Minutes
 
+    // MARK: - Freshness
+    let timestamp: Date
+
+    /// Returns true if this battery state snapshot is older than 3.5 seconds (stale/cached)
+    var isStale: Bool {
+        Date().timeIntervalSince(timestamp) > 3.5
+    }
+
+    init(
+        percentage: Int,
+        hardwarePercentage: Int?,
+        isCharging: Bool,
+        isPluggedIn: Bool,
+        currentCapacity: Int?,
+        maxCapacity: Int?,
+        designCapacity: Int?,
+        cycleCount: Int?,
+        temperature: Double?,
+        voltage: Double?,
+        amperage: Double?,
+        systemPower: Double?,
+        adapterPower: Double?,
+        adapterInfo: AdapterInfo?,
+        batteryPower: Double?,
+        notChargingReason: UInt64?,
+        chargerInhibitReason: UInt64?,
+        timeToEmpty: Int?,
+        timeToFull: Int?,
+        timestamp: Date = Date()
+    ) {
+        self.percentage = percentage
+        self.hardwarePercentage = hardwarePercentage
+        self.isCharging = isCharging
+        self.isPluggedIn = isPluggedIn
+        self.currentCapacity = currentCapacity
+        self.maxCapacity = maxCapacity
+        self.designCapacity = designCapacity
+        self.cycleCount = cycleCount
+        self.temperature = temperature
+        self.voltage = voltage
+        self.amperage = amperage
+        self.systemPower = systemPower
+        self.adapterPower = adapterPower
+        self.adapterInfo = adapterInfo
+        self.batteryPower = batteryPower
+        self.notChargingReason = notChargingReason
+        self.chargerInhibitReason = chargerInhibitReason
+        self.timeToEmpty = timeToEmpty
+        self.timeToFull = timeToFull
+        self.timestamp = timestamp
+    }
+
     // MARK: - Computed
     var healthPercentage: Double? {
         guard let max = maxCapacity, let design = designCapacity, design > 0, max > 0 else { return nil }
@@ -108,7 +160,7 @@ struct BatteryState: Equatable {
         temperature: nil, voltage: nil, amperage: nil,
         systemPower: nil, adapterPower: nil, adapterInfo: nil,
         batteryPower: nil, notChargingReason: nil, chargerInhibitReason: nil,
-        timeToEmpty: nil, timeToFull: nil
+        timeToEmpty: nil, timeToFull: nil, timestamp: Date.distantPast
     )
 }
 

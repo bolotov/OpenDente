@@ -16,6 +16,7 @@ settings:
     SWIFT_UPCOMING_FEATURE_GLOBAL_ACTOR_ISOLATED_TYPES_USABILITY: false
     DEAD_CODE_STRIPPING: YES
     ENABLE_USER_SCRIPT_SANDBOXING: NO
+    ASSETCATALOG_COMPILER_GENERATE_ASSET_SYMBOL_EXTENSIONS: YES
 
 targets:
   OpenDente:
@@ -95,3 +96,27 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: com.opendente.tests
         GENERATE_INFOPLIST_FILE: true
         CODE_SIGN_STYLE: Automatic
+
+schemes:
+  OpenDente:
+    build:
+      targets:
+        OpenDente: all
+        OpenDenteHelper: all
+        OpenDenteTests: [test]
+    run:
+      config: Debug
+    test:
+      targets:
+        - OpenDenteTests
+  OpenDenteHelper:
+    build:
+      targets:
+        OpenDenteHelper: all
+  OpenDenteTests:
+    build:
+      targets:
+        OpenDenteTests: all
+    test:
+      targets:
+        - OpenDenteTests

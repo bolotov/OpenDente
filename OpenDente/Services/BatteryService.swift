@@ -68,9 +68,11 @@ final class BatteryService: ObservableObject {
         smc.close()
     }
 
-    /// Immediate refresh when popover opens (don't wait for next tick)
+    /// Immediate refresh when popover opens (dispatched asynchronously on main actor to prevent UI lag)
     func popoverDidOpen() {
-        update()
+        Task {
+            update()
+        }
     }
 
     func update() {
@@ -137,7 +139,8 @@ final class BatteryService: ObservableObject {
             notChargingReason: ioRegState.notChargingReason,
             chargerInhibitReason: ioRegState.chargerInhibitReason,
             timeToEmpty: ioKitState.timeToEmpty,
-            timeToFull: ioKitState.timeToFull
+            timeToFull: ioKitState.timeToFull,
+            timestamp: Date()
         )
 
         batteryState = state

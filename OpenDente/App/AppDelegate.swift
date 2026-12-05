@@ -168,10 +168,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         if popover.isShown {
             popover.performClose(nil)
         } else {
-            charging.checkHelperStatus()
-            battery.popoverDidOpen()
+            // Show popover instantly using cached state, avoiding any main-thread blocking
             popover.show(relativeTo: button.bounds, of: button, preferredEdge: .minY)
             popover.contentViewController?.view.window?.makeKey()
+
+            Task {
+                charging.checkHelperStatus()
+                battery.popoverDidOpen()
+            }
         }
     }
 

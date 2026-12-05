@@ -330,7 +330,7 @@ struct PopoverView: View {
             Spacer()
             Text(value)
                 .font(AppStyle.Typography.detailValue)
-                .foregroundStyle(.primary)
+                .foregroundStyle(battery.batteryState.isStale ? .secondary : .primary)
         }
     }
 
