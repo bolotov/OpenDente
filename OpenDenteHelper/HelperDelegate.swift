@@ -48,12 +48,9 @@ final class HelperDelegate: NSObject, NSXPCListenerDelegate, HelperProtocol {
     }
 
     private func detectChargingAPI() {
-        if smc.keyExists("CHTE") {
-            chargingAPI = .tahoe
-            log.info("Detected Tahoe charging API (CHTE/CHIE)")
-        } else if smc.keyExists("CH0B") {
-            chargingAPI = .legacy
-            log.info("Detected legacy charging API (CH0B/CH0C)")
+        if let profile = SMCChargingProfile.detect(keyExists: { smc.keyExists($0) }) {
+            chargingAPI = profile.api
+            log.info("Detected \(profile.apiName, privacy: .public) charging API (probe key: \(profile.probeKey, privacy: .public))")
         } else {
             chargingAPI = .unknown
             log.info("No charging control keys detected")
@@ -83,43 +80,36 @@ final class HelperDelegate: NSObject, NSXPCListenerDelegate, HelperProtocol {
 
     /// Format bytes array as hex string for logging (e.g. "01 00 00 00")
     private func hexString(_ bytes: [UInt8]) -> String {
-        bytes.map { String(format: "%02X", $0) }.joined(separator: " ")
+        SMCChargingProfile.hexString(bytes)
+    }
+
+    /// Log and execute a declarative list of SMC writes.
+    private func executeWithLogging(_ writes: [SMCKeyWrite], context: String? = nil) throws {
+        let summary = writes.map { "\($0.key): [\(hexString($0.bytes))]" }.joined(separator: ", ")
+        if let context = context {
+            log.info("Writing \(summary, privacy: .public) (\(context, privacy: .public))")
+        } else {
+            log.info("Writing \(summary, privacy: .public)")
+        }
+        try smc.execute(writes)
     }
 
     /// Read back the charging key after a write to confirm it took effect.
     /// `expected` = true means we expect charging to be inhibited.
     private func verifyChargingKey(expected inhibited: Bool) {
-        switch chargingAPI {
-        case .legacy:
-            if let val = smc.readKeyOptional("CH0B") {
-                let allHex = hexString(val.bytes)
-                let byte = val.uint8Value ?? 0
-                let ok = inhibited ? (byte == 0x02) : (byte == 0x00)
-                if ok {
-                    log.info("CH0B readback OK: [\(allHex, privacy: .public)]")
-                } else {
-                    let expected = inhibited ? "02" : "00"
-                    log.error("CH0B readback MISMATCH: [\(allHex, privacy: .public)], expected [\(expected, privacy: .public)]")
-                }
-            } else {
-                log.warning("CH0B readback failed: key not readable")
-            }
-        case .tahoe:
-            if let val = smc.readKeyOptional("CHTE") {
-                let allHex = hexString(val.bytes)
-                let byte0 = val.uint8Value ?? 0xFF
-                let ok = inhibited ? (byte0 == 0x01) : (byte0 == 0x00)
-                if ok {
-                    log.info("CHTE readback OK: [\(allHex, privacy: .public)]")
-                } else {
-                    let expected = inhibited ? "01 00 00 00" : "00 00 00 00"
-                    log.error("CHTE readback MISMATCH: [\(allHex, privacy: .public)], expected [\(expected, privacy: .public)]")
-                }
-            } else {
-                log.warning("CHTE readback failed: key not readable")
-            }
-        case .unknown:
-            break
+        guard let profile = SMCChargingProfile.profile(for: chargingAPI) else { return }
+        let spec = profile.readback
+
+        guard let val = smc.readKeyOptional(spec.key) else {
+            log.warning("\(spec.key, privacy: .public) readback failed: key not readable")
+            return
+        }
+
+        switch SMCChargingProfile.verifyReadback(bytes: val.bytes, inhibited: inhibited, spec: spec) {
+        case .matched(let actualHex):
+            log.info("\(spec.key, privacy: .public) readback OK: [\(actualHex, privacy: .public)]")
+        case .mismatch(let actualHex, let expectedHex):
+            log.error("\(spec.key, privacy: .public) readback MISMATCH: [\(actualHex, privacy: .public)], expected [\(expectedHex, privacy: .public)]")
         }
     }
 
@@ -216,23 +206,13 @@ final class HelperDelegate: NSObject, NSXPCListenerDelegate, HelperProtocol {
         lock.lock()
         defer { lock.unlock() }
 
-        guard chargingAPI != .unknown else {
+        guard let profile = SMCChargingProfile.profile(for: chargingAPI) else {
             reply(false, "No charging API detected")
             return
         }
 
         do {
-            switch chargingAPI {
-            case .legacy:
-                log.info("Writing CH0B: [00], CH0C: [00]")
-                try smc.writeKey("CH0B", bytes: [0x00])
-                try smc.writeKey("CH0C", bytes: [0x00])
-            case .tahoe:
-                log.info("Writing CHTE: [00 00 00 00]")
-                try smc.writeKey("CHTE", bytes: [0x00, 0x00, 0x00, 0x00])
-            case .unknown:
-                break
-            }
+            try executeWithLogging(profile.enableCharging)
             verifyChargingKey(expected: false)
             HelperState.write(.normal)
             log.info("Charging enabled")
@@ -247,23 +227,13 @@ final class HelperDelegate: NSObject, NSXPCListenerDelegate, HelperProtocol {
         lock.lock()
         defer { lock.unlock() }
 
-        guard chargingAPI != .unknown else {
+        guard let profile = SMCChargingProfile.profile(for: chargingAPI) else {
             reply(false, "No charging API detected")
             return
         }
 
         do {
-            switch chargingAPI {
-            case .legacy:
-                log.info("Writing CH0B: [02], CH0C: [02]")
-                try smc.writeKey("CH0B", bytes: [0x02])
-                try smc.writeKey("CH0C", bytes: [0x02])
-            case .tahoe:
-                log.info("Writing CHTE: [01 00 00 00]")
-                try smc.writeKey("CHTE", bytes: [0x01, 0x00, 0x00, 0x00])
-            case .unknown:
-                break
-            }
+            try executeWithLogging(profile.inhibitCharging)
             // Read-back verification: confirm the write took effect
             verifyChargingKey(expected: true)
             HelperState.write(.inhibited)
@@ -279,38 +249,18 @@ final class HelperDelegate: NSObject, NSXPCListenerDelegate, HelperProtocol {
         lock.lock()
         defer { lock.unlock() }
 
-        guard chargingAPI != .unknown else {
+        guard let profile = SMCChargingProfile.profile(for: chargingAPI) else {
             reply(false, "No charging API detected")
             return
         }
 
         do {
-            switch chargingAPI {
-            case .legacy:
-                let byte: UInt8 = enable ? 0x01 : 0x00
-                log.info("Writing CH0I: [\(self.hexString([byte]), privacy: .public)]")
-                try smc.writeKey("CH0I", bytes: [byte])
-            case .tahoe:
-                let byte: UInt8 = enable ? 0x08 : 0x00
-                log.info("Writing CHIE: [\(self.hexString([byte]), privacy: .public)]")
-                try smc.writeKey("CHIE", bytes: [byte])
-            case .unknown:
-                break
-            }
             if enable {
                 // Enabling discharge — also inhibit charging
-                switch chargingAPI {
-                case .legacy:
-                    log.info("Writing CH0B: [02], CH0C: [02] (discharge + inhibit)")
-                    try smc.writeKey("CH0B", bytes: [0x02])
-                    try smc.writeKey("CH0C", bytes: [0x02])
-                case .tahoe:
-                    log.info("Writing CHTE: [01 00 00 00] (discharge + inhibit)")
-                    try smc.writeKey("CHTE", bytes: [0x01, 0x00, 0x00, 0x00])
-                case .unknown:
-                    break
-                }
+                try executeWithLogging(profile.forceDischargeEnableWrites, context: "discharge + inhibit")
                 HelperState.write(.inhibited)
+            } else {
+                try executeWithLogging(profile.disableDischarge)
             }
             // Disabling discharge: only the discharge key is toggled (above).
             // Charging keys are left as-is — ChargingManager's evaluateState
@@ -347,11 +297,7 @@ final class HelperDelegate: NSObject, NSXPCListenerDelegate, HelperProtocol {
     }
 
     func getChargingAPI(reply: @escaping (String) -> Void) {
-        switch chargingAPI {
-        case .legacy:  reply("legacy")
-        case .tahoe:   reply("tahoe")
-        case .unknown: reply("unknown")
-        }
+        reply(SMCChargingProfile.profile(for: chargingAPI)?.apiName ?? "unknown")
     }
 
     func syncSleepSettings(stopChargingWhenSleeping: Bool, sleepLEDColor: UInt8, reply: @escaping (Bool) -> Void) {
@@ -406,15 +352,8 @@ final class HelperDelegate: NSObject, NSXPCListenerDelegate, HelperProtocol {
         defer { lock.unlock() }
 
         do {
-            switch chargingAPI {
-            case .legacy:
-                try smc.writeKey("CH0B", bytes: [0x02])
-                try smc.writeKey("CH0C", bytes: [0x02])
-            case .tahoe:
-                try smc.writeKey("CHTE", bytes: [0x01, 0x00, 0x00, 0x00])
-            case .unknown:
-                break
-            }
+            guard let profile = SMCChargingProfile.profile(for: chargingAPI) else { return }
+            try smc.execute(profile.inhibitCharging)
             // Update LED to reflect inhibited state (visible with lid closed).
             // 0xFF = don't touch LED (controlMagSafeLED is off).
             if hasLED && ledColor != 0xFF {
@@ -441,29 +380,10 @@ final class HelperDelegate: NSObject, NSXPCListenerDelegate, HelperProtocol {
 
     /// Reset charging — caller must already hold lock
     private func resetChargingDirectLocked() {
-        guard chargingAPI != .unknown else { return }
+        guard let profile = SMCChargingProfile.profile(for: chargingAPI) else { return }
 
         do {
-            // Stop discharge
-            switch chargingAPI {
-            case .legacy:
-                try smc.writeKey("CH0I", bytes: [0x00])
-            case .tahoe:
-                try smc.writeKey("CHIE", bytes: [0x00])
-            case .unknown:
-                break
-            }
-
-            // Enable charging
-            switch chargingAPI {
-            case .legacy:
-                try smc.writeKey("CH0B", bytes: [0x00])
-                try smc.writeKey("CH0C", bytes: [0x00])
-            case .tahoe:
-                try smc.writeKey("CHTE", bytes: [0x00, 0x00, 0x00, 0x00])
-            case .unknown:
-                break
-            }
+            try smc.execute(profile.resetChargingWrites)
 
             // Reset MagSafe LED to system default if available
             if hasMagSafeLED {

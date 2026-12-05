@@ -396,3 +396,5 @@ final class SMCService: @unchecked Sendable {
         return tuple
     }
 }
+
+extension SMCService: SMCKeyWriting {}
