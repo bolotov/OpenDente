@@ -136,15 +136,15 @@ final class MockSleepAssertionControl: SleepAssertionControl {
 
 // MARK: - Charging Manager Tests
 
-@MainActor
 final class ChargingManagerTests: XCTestCase {
 
     private let suiteName = "com.opendente.tests.charging"
-    private var manager: ChargingManager!
-    private var mock: MockChargingControl!
-    private var settings: AppSettings!
-    private var sleepMock: MockSleepAssertionControl!
+    @MainActor private var manager: ChargingManager!
+    @MainActor private var mock: MockChargingControl!
+    @MainActor private var settings: AppSettings!
+    @MainActor private var sleepMock: MockSleepAssertionControl!
 
+    @MainActor
     override func setUp() {
         super.setUp()
         let defaults = UserDefaults(suiteName: suiteName)!
@@ -165,6 +165,7 @@ final class ChargingManagerTests: XCTestCase {
         settings.disableSleepUntilChargeLimit = false
     }
 
+    @MainActor
     override func tearDown() {
         UserDefaults.standard.removePersistentDomain(forName: suiteName)
         manager = nil
@@ -173,6 +174,10 @@ final class ChargingManagerTests: XCTestCase {
         settings = nil
         super.tearDown()
     }
+}
+
+@MainActor
+extension ChargingManagerTests {
 
     // =========================================================================
     // MARK: - Basic Charge Limit

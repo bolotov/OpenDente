@@ -8,13 +8,25 @@ private let log = Logger(subsystem: "com.opendente.app", category: "Notification
 /// Sends macOS notifications for key charging events.
 /// Anti-spam: blocks the same event from firing twice in a row.
 @MainActor
-final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
+final class NotificationService: NSObject, ObservableObject, UNUserNotificationCenterDelegate {
 
     static let shared = NotificationService()
+
+    /// Current macOS notification authorization status (observed by UI)
+    @Published private(set) var authorizationStatus: UNAuthorizationStatus = .notDetermined
 
     override init() {
         super.init()
         UNUserNotificationCenter.current().delegate = self
+        Task {
+            await checkAuthorizationStatus()
+        }
+    }
+
+    /// Refresh current notification authorization status from system
+    func checkAuthorizationStatus() async {
+        let settings = await UNUserNotificationCenter.current().notificationSettings()
+        authorizationStatus = settings.authorizationStatus
     }
 
     /// Show banner + play sound even when the app is frontmost.
@@ -43,6 +55,7 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
         Task {
             let center = UNUserNotificationCenter.current()
             let settings = await center.notificationSettings()
+            self.authorizationStatus = settings.authorizationStatus
 
             guard settings.authorizationStatus == .notDetermined else {
                 if settings.authorizationStatus == .denied {
@@ -58,6 +71,7 @@ final class NotificationService: NSObject, UNUserNotificationCenterDelegate {
 
             do {
                 let granted = try await center.requestAuthorization(options: [.alert, .sound])
+                self.authorizationStatus = granted ? .authorized : .denied
                 log.info("Notification permission: \(granted ? "granted" : "denied", privacy: .public)")
             } catch {
                 log.error("Notification permission error: \(error.localizedDescription, privacy: .public)")

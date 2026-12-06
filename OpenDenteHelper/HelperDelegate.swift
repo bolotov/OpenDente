@@ -18,16 +18,18 @@ final class HelperDelegate: NSObject, NSXPCListenerDelegate, HelperProtocol {
     /// Whether this Mac has a MagSafe LED controllable via ACLC
     private var hasMagSafeLED = false
 
-    /// Whether any XPC client is currently connected (accessed under lock)
-    private var hasActiveClient = false
+    /// Immutable sleep defense configuration (synced from app)
+    private struct SleepConfiguration: Equatable {
+        let stopChargingWhenSleeping: Bool
+        let sleepLEDColor: UInt8
 
-    /// Synced from app — if true, helper inhibits charging independently on sleep.
-    /// Accessed under lock (written by XPC, read by IOKit sleep callback).
-    private var stopChargingWhenSleeping = false
+        static let defaultConfiguration = SleepConfiguration(
+            stopChargingWhenSleeping: false,
+            sleepLEDColor: 0xFF
+        )
+    }
 
-    /// LED color to set when inhibiting charging on sleep (0xFF = don't touch LED).
-    /// Synced from app alongside stopChargingWhenSleeping.
-    private var sleepLEDColor: UInt8 = 0xFF
+    private var sleepConfiguration = SleepConfiguration.defaultConfiguration
 
     init(watchdog: Watchdog) {
         self.watchdog = watchdog
@@ -115,7 +117,10 @@ final class HelperDelegate: NSObject, NSXPCListenerDelegate, HelperProtocol {
 
     // MARK: - NSXPCListenerDelegate
 
-    func listener(_ listener: NSXPCListener, shouldAcceptNewConnection connection: NSXPCConnection) -> Bool {
+    func listener(
+        _ listener: NSXPCListener,
+        shouldAcceptNewConnection connection: NSXPCConnection
+    ) -> Bool {
         log.info("shouldAcceptNewConnection from pid \(connection.processIdentifier, privacy: .public)")
 
         // Verify the caller is our app
@@ -137,9 +142,6 @@ final class HelperDelegate: NSObject, NSXPCListenerDelegate, HelperProtocol {
         }
 
         connection.resume()
-        lock.lock()
-        hasActiveClient = true
-        lock.unlock()
         watchdog.receivedHeartbeat()
         log.info("ACCEPTED connection from pid \(connection.processIdentifier, privacy: .public)")
         return true
@@ -188,7 +190,6 @@ final class HelperDelegate: NSObject, NSXPCListenerDelegate, HelperProtocol {
     private func handleClientDisconnect() {
         lock.lock()
         let state = HelperState.read()
-        hasActiveClient = false
         lock.unlock()
 
         log.info("Client disconnected (last state: \(state?.rawValue ?? "none", privacy: .public))")
@@ -305,10 +306,16 @@ final class HelperDelegate: NSObject, NSXPCListenerDelegate, HelperProtocol {
         reply(SMCChargingProfile.profile(for: chargingAPI)?.apiName ?? "unknown")
     }
 
-    func syncSleepSettings(stopChargingWhenSleeping: Bool, sleepLEDColor: UInt8, reply: @escaping (Bool) -> Void) {
+    func syncSleepSettings(
+        stopChargingWhenSleeping: Bool,
+        sleepLEDColor: UInt8,
+        reply: @escaping (Bool) -> Void
+    ) {
         lock.lock()
-        self.stopChargingWhenSleeping = stopChargingWhenSleeping
-        self.sleepLEDColor = sleepLEDColor
+        self.sleepConfiguration = SleepConfiguration(
+            stopChargingWhenSleeping: stopChargingWhenSleeping,
+            sleepLEDColor: sleepLEDColor
+        )
         lock.unlock()
         let hex = String(sleepLEDColor, radix: 16, uppercase: true)
         log.info("Sleep settings synced: stopChargingWhenSleeping=\(stopChargingWhenSleeping, privacy: .public), sleepLED=0x\(hex, privacy: .public)")
@@ -342,14 +349,13 @@ final class HelperDelegate: NSObject, NSXPCListenerDelegate, HelperProtocol {
     /// before macOS suspended the app process.
     func inhibitChargingOnSleep() {
         lock.lock()
-        let sleepSetting = stopChargingWhenSleeping
+        let config = sleepConfiguration
         let api = chargingAPI
-        let ledColor = sleepLEDColor
         let hasLED = hasMagSafeLED
         lock.unlock()
 
-        guard sleepSetting && api != .unknown else {
-            log.info("Sleep callback: skipped (stopChargingWhenSleeping=\(sleepSetting, privacy: .public), api=\(String(describing: api), privacy: .public))")
+        guard config.stopChargingWhenSleeping && api != .unknown else {
+            log.info("Sleep callback: skipped (stopChargingWhenSleeping=\(config.stopChargingWhenSleeping, privacy: .public), api=\(String(describing: api), privacy: .public))")
             return
         }
 
@@ -361,9 +367,9 @@ final class HelperDelegate: NSObject, NSXPCListenerDelegate, HelperProtocol {
             try smc.execute(profile.inhibitCharging)
             // Update LED to reflect inhibited state (visible with lid closed).
             // 0xFF = don't touch LED (controlMagSafeLED is off).
-            if hasLED && ledColor != 0xFF {
-                try smc.writeKey("ACLC", bytes: [ledColor])
-                let hex = String(ledColor, radix: 16, uppercase: true)
+            if hasLED && config.sleepLEDColor != 0xFF {
+                try smc.writeKey("ACLC", bytes: [config.sleepLEDColor])
+                let hex = String(config.sleepLEDColor, radix: 16, uppercase: true)
                 log.info("Sleep callback: LED set to 0x\(hex, privacy: .public)")
             }
             HelperState.write(.inhibited)

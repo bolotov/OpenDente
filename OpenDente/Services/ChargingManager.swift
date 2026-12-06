@@ -162,13 +162,18 @@ final class ChargingManager: ObservableObject {
     /// Re-check helper status (e.g. when popover opens or app becomes active,
     /// in case the user approved/turned on the helper in System Settings).
     func checkHelperStatus() {
-        let status = HelperInstaller.status
-        let wasInstalled = isHelperInstalled
-        isHelperInstalled = (status == .enabled)
+        Task.detached(priority: .userInitiated) { [weak self] in
+            let status = await HelperInstaller.status
+            await MainActor.run { [weak self] in
+                guard let self else { return }
+                let wasInstalled = self.isHelperInstalled
+                self.isHelperInstalled = (status == .enabled)
 
-        if isHelperInstalled && !wasInstalled {
-            log.info("Helper became enabled — connecting and syncing")
-            connectToHelper()
+                if self.isHelperInstalled && !wasInstalled {
+                    log.info("Helper became enabled — connecting and syncing")
+                    self.connectToHelper()
+                }
+            }
         }
     }
 
@@ -178,10 +183,8 @@ final class ChargingManager: ObservableObject {
         let client = HelperClient.shared
         client.getChargingAPI { [weak self] api in
             Task { @MainActor [weak self] in
-                switch api {
-                case "legacy": self?.chargingAPI = .legacy
-                case "tahoe":  self?.chargingAPI = .tahoe
-                default:       break
+                if let matched = SMCChargingProfile.orderedProfiles.first(where: { $0.apiName == api }) {
+                    self?.chargingAPI = matched.api
                 }
             }
         }
@@ -221,13 +224,9 @@ final class ChargingManager: ObservableObject {
 
     /// Detect which SMC keys this Mac supports for charging control (read-only, no root needed)
     private func detectChargingAPI() {
-        // Try Tahoe keys first (newer)
-        if smc.keyExists("CHTE") {
-            chargingAPI = .tahoe
-            log.notice("Detected Tahoe charging API (CHTE/CHIE)")
-        } else if smc.keyExists("CH0B") {
-            chargingAPI = .legacy
-            log.notice("Detected legacy charging API (CH0B/CH0C)")
+        if let profile = SMCChargingProfile.detect(keyExists: { smc.keyExists($0) }) {
+            chargingAPI = profile.api
+            log.notice("Detected \(profile.apiName, privacy: .public) charging API (probe key: \(profile.probeKey, privacy: .public))")
         } else {
             chargingAPI = .unknown
             log.notice("No charging control keys detected")
@@ -256,7 +255,7 @@ final class ChargingManager: ObservableObject {
             if let info = smc.keyInfo(key) {
                 let valueStr: String
                 if let value = smc.readKeyOptional(key) {
-                    let hex = value.bytes.map { String(format: "%02X", $0) }.joined(separator: " ")
+                    let hex = SMCChargingProfile.hexString(value.bytes)
                     valueStr = "  value=[\(hex)]"
                 } else {
                     valueStr = "  value=<unreadable>"
@@ -269,12 +268,7 @@ final class ChargingManager: ObservableObject {
 
         let state = battery.batteryState
         let pct = state.percentage
-        let apiName: String
-        switch chargingAPI {
-        case .tahoe: apiName = "tahoe"
-        case .legacy: apiName = "legacy"
-        case .unknown: apiName = "unknown"
-        }
+        let apiName = SMCChargingProfile.profile(for: chargingAPI)?.apiName ?? "unknown"
 
         log.notice("""
         === OpenDente Diagnostic Dump ===
@@ -481,12 +475,10 @@ final class ChargingManager: ObservableObject {
         // NOT the system charge limit, log SMC readback once per cycle for diagnostics.
         if mode == .charging && !state.isCharging && state.isPluggedIn
             && !state.systemChargeLimitActive && !didLogEnableMismatch {
-            if let val = smc.readKeyOptional("CHTE") {
-                let hex = val.bytes.map { String(format: "%02X", $0) }.joined(separator: " ")
-                log.warning("Enable mismatch: mode=charging but isCharging=false — CHTE readback: [\(hex, privacy: .public)]")
-            } else if let val = smc.readKeyOptional("CH0B") {
-                let hex = val.bytes.map { String(format: "%02X", $0) }.joined(separator: " ")
-                log.warning("Enable mismatch: mode=charging but isCharging=false — CH0B readback: [\(hex, privacy: .public)]")
+            if let spec = SMCChargingProfile.profile(for: chargingAPI)?.readback,
+               let val = smc.readKeyOptional(spec.key) {
+                let hex = SMCChargingProfile.hexString(val.bytes)
+                log.warning("Enable mismatch: mode=charging but isCharging=false — \(spec.key, privacy: .public) readback: [\(hex, privacy: .public)]")
             }
             didLogEnableMismatch = true
         } else if mode != .charging || state.isCharging {

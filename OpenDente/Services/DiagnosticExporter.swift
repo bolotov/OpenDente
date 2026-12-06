@@ -39,9 +39,6 @@ enum DiagnosticExporter {
 
     /// Generate the full diagnostic report text.
     static func generateReport() -> String {
-        var r = ""
-
-        // Header
         let appVersion = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
         let buildNumber = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
         let os = ProcessInfo.processInfo.operatingSystemVersion
@@ -59,89 +56,87 @@ enum DiagnosticExporter {
         let iso = ISO8601DateFormatter()
         iso.formatOptions = [.withInternetDateTime]
 
-        r += "=== OpenDente Diagnostic Report ===\n"
-        r += "Generated: \(iso.string(from: Date()))\n"
-        r += "App Version: \(appVersion) (\(buildNumber))\n"
-        r += "Helper Version: \(ChargingManager.shared.helperVersion ?? "unknown")\n"
-        r += "macOS: \(osStr)\n"
-        r += "Model: \(model)\n"
-        r += "\n"
-
-        // Current State
         let charging = ChargingManager.shared
         let battery = BatteryService.shared
         let settings = AppSettings.shared
         let state = battery.batteryState
         let pct = state.effectivePercentage(useHardware: settings.useHardwareBatteryPercentage)
 
-        r += "=== Current State ===\n"
-        r += "Mode: \(charging.mode.displayName)\n"
-        r += "Charge Limit: \(settings.chargeLimit)%\n"
+        var lines: [String] = []
 
-        r += "Sailing: \(settings.sailingModeEnabled ? "on" : "off")"
+        // Header
+        lines.append("=== OpenDente Diagnostic Report ===")
+        lines.append("Generated: \(iso.string(from: Date()))")
+        lines.append("App Version: \(appVersion) (\(buildNumber))")
+        lines.append("Helper Version: \(charging.helperVersion ?? "unknown")")
+        lines.append("macOS: \(osStr)")
+        lines.append("Model: \(model)")
+        lines.append("")
+
+        // Current State
+        lines.append("=== Current State ===")
+        lines.append("Mode: \(charging.mode.displayName)")
+        lines.append("Charge Limit: \(settings.chargeLimit)%")
+
+        var sailingDesc = "Sailing: \(settings.sailingModeEnabled ? "on" : "off")"
         if settings.sailingModeEnabled {
-            r += " (range: \(settings.sailingRange)%, lower bound: \(settings.sailingLowerBound)%)"
+            sailingDesc += " (range: \(settings.sailingRange)%, lower bound: \(settings.sailingLowerBound)%)"
         }
-        r += "\n"
+        lines.append(sailingDesc)
 
-        r += "Heat Protection: \(settings.heatProtectionEnabled ? "on" : "off")"
+        var heatDesc = "Heat Protection: \(settings.heatProtectionEnabled ? "on" : "off")"
         if settings.heatProtectionEnabled {
-            r += " (threshold: \(String(format: "%.1f", settings.heatProtectionTemp))°C)"
+            heatDesc += " (threshold: \(String(format: "%.1f", settings.heatProtectionTemp))°C)"
         }
-        r += "\n"
+        lines.append(heatDesc)
 
-        r += "Battery: \(pct)%"
+        var batteryDesc = "Battery: \(pct)%"
         if let temp = state.temperature {
-            r += ", \(String(format: "%.1f", temp))°C"
+            batteryDesc += ", \(String(format: "%.1f", temp))°C"
         }
-        r += ", \(state.isPluggedIn ? "plugged in" : "on battery")"
-        r += ", \(state.isCharging ? "charging" : "not charging")"
-        r += "\n"
+        batteryDesc += ", \(state.isPluggedIn ? "plugged in" : "on battery")"
+        batteryDesc += ", \(state.isCharging ? "charging" : "not charging")"
+        lines.append(batteryDesc)
 
-        let apiName: String
-        switch charging.chargingAPI {
-        case .tahoe: apiName = "Tahoe (CHTE/CHIE)"
-        case .legacy: apiName = "Legacy (CH0B/CH0C)"
-        case .unknown: apiName = "Not detected"
-        }
-        r += "Charging API: \(apiName)\n"
-        r += "Helper: \(HelperInstaller.statusDescription)\n"
-        r += "SMC Available: \(battery.smcAvailable ? "Yes" : "No")\n"
+        let apiName = SMCChargingProfile.profile(for: charging.chargingAPI)?.apiName ?? "unknown"
+        lines.append("Charging API: \(apiName)")
+        lines.append("Helper: \(HelperInstaller.statusDescription)")
+        lines.append("SMC Available: \(battery.smcAvailable ? "Yes" : "No")")
 
         if let reason = state.notChargingReason, reason != 0 {
-            r += "NotChargingReason: 0x\(String(reason, radix: 16, uppercase: true))\n"
+            lines.append("NotChargingReason: 0x\(String(reason, radix: 16, uppercase: true))")
         }
         if let reason = state.chargerInhibitReason, reason != 0 {
-            r += "ChargerInhibitReason: 0x\(String(reason, radix: 16, uppercase: true))\n"
+            lines.append("ChargerInhibitReason: 0x\(String(reason, radix: 16, uppercase: true))")
         }
         if charging.systemChargeLimitConflict {
-            r += "System Charge Limit Conflict: YES\n"
+            lines.append("System Charge Limit Conflict: YES")
         }
-        r += "\n"
+        lines.append("")
 
         // Settings
-        r += "=== Settings ===\n"
-        r += "Automatic Discharge: \(settings.automaticDischarge ? "on" : "off")\n"
-        r += "Control MagSafe LED: \(settings.controlMagSafeLED ? "on" : "off")"
+        lines.append("=== Settings ===")
+        lines.append("Automatic Discharge: \(settings.automaticDischarge ? "on" : "off")")
+        var ledDesc = "Control MagSafe LED: \(settings.controlMagSafeLED ? "on" : "off")"
         if settings.controlMagSafeLED {
-            r += " (off when inactive: \(settings.magSafeLEDOffWhenInactive ? "on" : "off"))"
+            ledDesc += " (off when inactive: \(settings.magSafeLEDOffWhenInactive ? "on" : "off"))"
         }
-        r += "\n"
-        r += "Stop Charging When Sleeping: \(settings.stopChargingWhenSleeping ? "on" : "off")\n"
-        r += "Disable Sleep Until Charge Limit: \(settings.disableSleepUntilChargeLimit ? "on" : "off")\n"
-        r += "Use Hardware Battery Percentage: \(settings.useHardwareBatteryPercentage ? "on" : "off")\n"
-        r += "\n"
+        lines.append(ledDesc)
+        lines.append("Stop Charging When Sleeping: \(settings.stopChargingWhenSleeping ? "on" : "off")")
+        lines.append("Disable Sleep Until Charge Limit: \(settings.disableSleepUntilChargeLimit ? "on" : "off")")
+        lines.append("Use Hardware Battery Percentage: \(settings.useHardwareBatteryPercentage ? "on" : "off")")
+        lines.append("")
 
         // Logs
-        r += "=== Logs (last 3 days) ===\n"
-        appendLogs(&r)
+        lines.append("=== Logs (last 3 days) ===")
+        appendLogs(&lines)
 
-        return r
+        return lines.joined(separator: "\n")
     }
 
     // MARK: - Private
 
-    private static func appendLogs(_ r: inout String) {
+    private static func appendLogs(_ lines: inout [String]) {
         do {
             let store = try OSLogStore(scope: .system)
             let threeDaysAgo = Date().addingTimeInterval(-3 * 24 * 60 * 60)
@@ -159,18 +154,19 @@ enum DiagnosticExporter {
                 guard let logEntry = entry as? OSLogEntryLog else { continue }
                 let ts = dateFormatter.string(from: logEntry.date)
                 let level = levelString(logEntry.level)
-                r += "\(ts) [\(logEntry.subsystem):\(logEntry.category)] [\(level)] \(logEntry.composedMessage)\n"
+                lines.append("\(ts) [\(logEntry.subsystem):\(logEntry.category)] [\(level)] \(logEntry.composedMessage)")
                 count += 1
             }
 
             if count == 0 {
-                r += "(No log entries found in the last 3 days)\n"
+                lines.append("(No log entries found in the last 3 days)")
             } else {
-                r += "\n(\(count) log entries)\n"
+                lines.append("")
+                lines.append("(\(count) log entries)")
             }
         } catch {
-            r += "(Failed to read log store: \(error.localizedDescription))\n"
-            r += "(Fallback: run in Terminal: log show --predicate 'subsystem == \"com.opendente.app\" OR subsystem == \"com.opendente.helper\"' --last 3d --info)\n"
+            lines.append("(Failed to read log store: \(error.localizedDescription))")
+            lines.append("(Fallback: run in Terminal: log show --predicate 'subsystem == \"com.opendente.app\" OR subsystem == \"com.opendente.helper\"' --last 3d --info)")
         }
     }
 

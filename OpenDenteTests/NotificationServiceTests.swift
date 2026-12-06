@@ -1,13 +1,13 @@
 import XCTest
 @testable import OpenDente
 
-@MainActor
 final class NotificationServiceTests: XCTestCase {
 
     private let suiteName = "com.opendente.tests.notifications"
     private var service: NotificationService!
     private var settings: AppSettings!
 
+    @MainActor
     override func setUp() {
         super.setUp()
         let defaults = UserDefaults(suiteName: suiteName)!
@@ -16,6 +16,7 @@ final class NotificationServiceTests: XCTestCase {
         settings = AppSettings(defaults: defaults)
     }
 
+    @MainActor
     override func tearDown() {
         UserDefaults.standard.removePersistentDomain(forName: suiteName)
         service = nil
@@ -25,18 +26,21 @@ final class NotificationServiceTests: XCTestCase {
 
     // MARK: - Gating
 
+    @MainActor
     func testSend_whenDisabled_doesNotTrackEvent() {
         settings.showNotifications = false
         service.send(.chargeLimitReached, settings: settings)
         XCTAssertNil(service.lastEvent, "Should not track event when notifications disabled")
     }
 
+    @MainActor
     func testSend_whenEventDisabled_doesNotTrack() {
         settings.notifyHeatProtection = false
         service.send(.heatProtection, settings: settings)
         XCTAssertNil(service.lastEvent, "Should not track event when that event type is disabled")
     }
 
+    @MainActor
     func testSend_otherEventsStillWorkWhenOneDisabled() {
         settings.notifyHeatProtection = false
         service.send(.chargeLimitReached, settings: settings)
@@ -45,6 +49,7 @@ final class NotificationServiceTests: XCTestCase {
 
     // MARK: - Anti-Spam
 
+    @MainActor
     func testSend_sameEventTwice_blocksSecond() {
         service.send(.chargeLimitReached, settings: settings)
         XCTAssertEqual(service.lastEvent, .chargeLimitReached)
@@ -55,6 +60,7 @@ final class NotificationServiceTests: XCTestCase {
         XCTAssertEqual(service.lastEvent, .chargeLimitReached)
     }
 
+    @MainActor
     func testSend_differentEvent_allowed() {
         service.send(.chargeLimitReached, settings: settings)
         XCTAssertEqual(service.lastEvent, .chargeLimitReached)
@@ -63,6 +69,7 @@ final class NotificationServiceTests: XCTestCase {
         XCTAssertEqual(service.lastEvent, .heatProtection)
     }
 
+    @MainActor
     func testClearLastEvent_allowsRedelivery() {
         service.send(.chargeLimitReached, settings: settings)
         XCTAssertEqual(service.lastEvent, .chargeLimitReached)
