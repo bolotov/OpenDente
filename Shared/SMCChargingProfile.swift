@@ -132,6 +132,11 @@ extension SMCChargingProfile {
         orderedProfiles.first { $0.api == api }
     }
 
+    /// Pure lookup from helper API string (e.g. `"tahoe"`, `"legacy"`) to `SMCChargingAPI`.
+    static func api(named name: String) -> SMCChargingAPI {
+        orderedProfiles.first { $0.apiName == name }?.api ?? .unknown
+    }
+
     /// Probes SMC key capability in priority order without relying on OS version numbers.
     static func detect(keyExists: (String) -> Bool) -> SMCChargingProfile? {
         orderedProfiles.first { keyExists($0.probeKey) }

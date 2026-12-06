@@ -349,21 +349,19 @@ final class HelperDelegate: NSObject, NSXPCListenerDelegate, HelperProtocol {
     /// before macOS suspended the app process.
     func inhibitChargingOnSleep() {
         lock.lock()
+        defer { lock.unlock() }
+
         let config = sleepConfiguration
         let api = chargingAPI
         let hasLED = hasMagSafeLED
-        lock.unlock()
 
         guard config.stopChargingWhenSleeping && api != .unknown else {
             log.info("Sleep callback: skipped (stopChargingWhenSleeping=\(config.stopChargingWhenSleeping, privacy: .public), api=\(String(describing: api), privacy: .public))")
             return
         }
 
-        lock.lock()
-        defer { lock.unlock() }
-
         do {
-            guard let profile = SMCChargingProfile.profile(for: chargingAPI) else { return }
+            guard let profile = SMCChargingProfile.profile(for: api) else { return }
             try smc.execute(profile.inhibitCharging)
             // Update LED to reflect inhibited state (visible with lid closed).
             // 0xFF = don't touch LED (controlMagSafeLED is off).

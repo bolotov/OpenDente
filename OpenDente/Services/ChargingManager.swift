@@ -183,8 +183,9 @@ final class ChargingManager: ObservableObject {
         let client = HelperClient.shared
         client.getChargingAPI { [weak self] api in
             Task { @MainActor [weak self] in
-                if let matched = SMCChargingProfile.orderedProfiles.first(where: { $0.apiName == api }) {
-                    self?.chargingAPI = matched.api
+                let resolved = SMCChargingProfile.api(named: api)
+                if resolved != .unknown {
+                    self?.chargingAPI = resolved
                 }
             }
         }
@@ -249,9 +250,7 @@ final class ChargingManager: ObservableObject {
             }
         }
 
-        let diagnosticKeys = HelperConstants.diagnosticSMCKeys
-        var keyLines: [String] = []
-        for key in diagnosticKeys {
+        let keyLines = HelperConstants.diagnosticSMCKeys.map { key -> String in
             if let info = smc.keyInfo(key) {
                 let valueStr: String
                 if let value = smc.readKeyOptional(key) {
@@ -260,9 +259,9 @@ final class ChargingManager: ObservableObject {
                 } else {
                     valueStr = "  value=<unreadable>"
                 }
-                keyLines.append("  \(key): exists=true  type=\(info.type)  size=\(info.size)\(valueStr)")
+                return "  \(key): exists=true  type=\(info.type)  size=\(info.size)\(valueStr)"
             } else {
-                keyLines.append("  \(key): exists=false")
+                return "  \(key): exists=false"
             }
         }
 

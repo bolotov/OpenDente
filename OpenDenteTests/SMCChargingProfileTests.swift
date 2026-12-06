@@ -73,6 +73,13 @@ final class SMCChargingProfileTests: XCTestCase {
         XCTAssertNil(SMCChargingProfile.profile(for: .unknown))
     }
 
+    func testProfileLookupByAPIName() {
+        XCTAssertEqual(SMCChargingProfile.api(named: "tahoe"), .tahoe)
+        XCTAssertEqual(SMCChargingProfile.api(named: "legacy"), .legacy)
+        XCTAssertEqual(SMCChargingProfile.api(named: "unknown"), .unknown)
+        XCTAssertEqual(SMCChargingProfile.api(named: "nonexistent"), .unknown)
+    }
+
     // MARK: - Composite Sequences
 
     func testCompositeSequences() throws {

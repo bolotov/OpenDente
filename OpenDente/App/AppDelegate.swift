@@ -88,6 +88,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             }
             .store(in: &cancellables)
 
+        var previousWasPluggedIn: Bool?
+
         battery.$batteryState
             .receive(on: RunLoop.main)
             .sink { [weak self] state in
@@ -96,6 +98,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
                 if self.charging.mode == .topUp && pct >= 100 {
                     NotificationService.shared.send(.topUpComplete, settings: self.settings)
                 }
+                if let wasPluggedIn = previousWasPluggedIn, wasPluggedIn && !state.isPluggedIn {
+                    NotificationService.shared.send(.powerDisconnected, settings: self.settings)
+                }
+                previousWasPluggedIn = state.isPluggedIn
             }
             .store(in: &cancellables)
     }

@@ -45,6 +45,7 @@ final class NotificationService: NSObject, ObservableObject, UNUserNotificationC
         case dischargeComplete
         case systemChargeLimitConflict
         case inhibitFailed
+        case powerDisconnected
     }
 
     /// Last event sent — used to prevent duplicate notifications.
@@ -107,6 +108,9 @@ final class NotificationService: NSObject, ObservableObject, UNUserNotificationC
         case .inhibitFailed:
             content.title = "Charging Control Failed"
             content.body = "Unable to stop charging. Try unplugging and re-plugging the charger."
+        case .powerDisconnected:
+            content.title = "Power Disconnected"
+            content.body = "MacBook is now running on battery power."
         }
         content.sound = .default
 
@@ -180,6 +184,7 @@ final class NotificationService: NSObject, ObservableObject, UNUserNotificationC
         case .dischargeComplete:  return settings.notifyDischargeComplete
         case .systemChargeLimitConflict: return true  // always notify — important warning
         case .inhibitFailed:            return true  // always notify — safety critical
+        case .powerDisconnected:        return settings.notifyPowerDisconnected
         }
     }
 }

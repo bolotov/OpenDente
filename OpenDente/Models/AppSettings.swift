@@ -169,6 +169,11 @@ final class AppSettings: ObservableObject {
         set { objectWillChange.send(); defaults.set(newValue, forKey: "notifyDischargeComplete") }
     }
 
+    var notifyPowerDisconnected: Bool {
+        get { defaults.bool(forKey: "notifyPowerDisconnected") }
+        set { objectWillChange.send(); defaults.set(newValue, forKey: "notifyPowerDisconnected") }
+    }
+
     // MARK: - Popover Detail Items
 
     /// Ordered list of enabled detail items in the popover

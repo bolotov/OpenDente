@@ -167,6 +167,7 @@ struct NotificationsTab: View {
                 Toggle("Top Up Complete (100%)", isOn: $settings.notifyTopUpComplete)
                 Toggle("Heat Protection Active", isOn: $settings.notifyHeatProtection)
                 Toggle("Discharge Complete", isOn: $settings.notifyDischargeComplete)
+                Toggle("Power Disconnected", isOn: $settings.notifyPowerDisconnected)
             }
             .disabled(!settings.showNotifications)
 
