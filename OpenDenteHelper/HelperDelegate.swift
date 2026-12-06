@@ -61,7 +61,7 @@ final class HelperDelegate: NSObject, NSXPCListenerDelegate, HelperProtocol {
         log.info("MagSafe LED (ACLC): \(self.hasMagSafeLED ? "available" : "not found", privacy: .public)")
 
         // Diagnostic: log all charging-related key availability with current values
-        let diagnosticKeys = ["CHTE", "CHIE", "CH0B", "CH0C", "CH0I", "CH0J", "ACLC"]
+        let diagnosticKeys = HelperConstants.diagnosticSMCKeys
         for key in diagnosticKeys {
             if let info = smc.keyInfo(key) {
                 if let value = smc.readKeyOptional(key) {
@@ -278,8 +278,13 @@ final class HelperDelegate: NSObject, NSXPCListenerDelegate, HelperProtocol {
         lock.lock()
         defer { lock.unlock() }
 
-        resetChargingDirectLocked()
-        reply(true, nil)
+        do {
+            try resetChargingDirectLocked()
+            reply(true, nil)
+        } catch {
+            log.error("Failed to reset to defaults: \(error.localizedDescription, privacy: .public)")
+            reply(false, error.localizedDescription)
+        }
     }
 
     func heartbeat(reply: @escaping (Bool) -> Void) {
@@ -375,25 +380,25 @@ final class HelperDelegate: NSObject, NSXPCListenerDelegate, HelperProtocol {
     func resetChargingDirect() {
         lock.lock()
         defer { lock.unlock() }
-        resetChargingDirectLocked()
+        do {
+            try resetChargingDirectLocked()
+        } catch {
+            log.error("Failed direct reset to defaults: \(error.localizedDescription, privacy: .public)")
+        }
     }
 
-    /// Reset charging — caller must already hold lock
-    private func resetChargingDirectLocked() {
+    /// Reset charging — caller must already hold lock. Throws on SMC write failure.
+    private func resetChargingDirectLocked() throws {
         guard let profile = SMCChargingProfile.profile(for: chargingAPI) else { return }
 
-        do {
-            try smc.execute(profile.resetChargingWrites)
+        try smc.execute(profile.resetChargingWrites)
 
-            // Reset MagSafe LED to system default if available
-            if hasMagSafeLED {
-                try smc.writeKey("ACLC", bytes: [HelperConstants.ledAuto])
-            }
-
-            HelperState.clear()
-            log.info("Reset to defaults (charging enabled, discharge off, LED default)")
-        } catch {
-            log.error("Failed to reset to defaults: \(error.localizedDescription, privacy: .public)")
+        // Reset MagSafe LED to system default if available
+        if hasMagSafeLED {
+            try smc.writeKey("ACLC", bytes: [HelperConstants.ledAuto])
         }
+
+        HelperState.clear()
+        log.info("Reset to defaults (charging enabled, discharge off, LED default)")
     }
 }

@@ -250,7 +250,7 @@ final class ChargingManager: ObservableObject {
             }
         }
 
-        let diagnosticKeys = ["CHTE", "CHIE", "CH0B", "CH0C", "CH0I", "CH0J", "ACLC"]
+        let diagnosticKeys = HelperConstants.diagnosticSMCKeys
         var keyLines: [String] = []
         for key in diagnosticKeys {
             if let info = smc.keyInfo(key) {

@@ -371,51 +371,70 @@ struct PopoverView: View {
     }
 
     private var helperWarning: some View {
-        HStack(spacing: AppStyle.Spacing.standard) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: AppStyle.IconSize.compact))
-            Text(needsHelperApproval
-                 ? "Helper needs approval in System Settings"
-                 : "Helper not installed — charging control unavailable")
-                .font(AppStyle.Typography.caption)
-            Spacer()
+        WarningBannerView(
+            message: needsHelperApproval
+                ? "Helper needs approval in System Settings"
+                : "Helper not installed — charging control unavailable"
+        ) {
             if needsHelperApproval {
                 Button("Approve") {
                     HelperInstaller.openSystemSettings()
                 }
-                .font(AppStyle.Typography.caption)
-                .buttonStyle(.bordered)
-                .controlSize(.mini)
             } else {
                 Button("Install") {
                     if HelperInstaller.register() {
                         charging.connectToHelper()
                     }
                 }
-                .font(AppStyle.Typography.caption)
-                .buttonStyle(.bordered)
-                .controlSize(.mini)
             }
         }
-        .foregroundStyle(.orange)
     }
 
     // MARK: - System Limit Warning
 
     private var systemLimitWarning: some View {
-        HStack(spacing: AppStyle.Spacing.standard) {
-            Image(systemName: "exclamationmark.triangle.fill")
-                .font(.system(size: AppStyle.IconSize.compact))
-            Text("macOS Charge Limit is preventing charging")
-                .font(AppStyle.Typography.caption)
-                .lineLimit(2)
-            Spacer()
+        WarningBannerView(
+            message: "macOS Charge Limit is preventing charging",
+            lineLimit: 2
+        ) {
             Button("Open") {
                 NSWorkspace.shared.open(URL(string: "x-apple.systempreferences:com.apple.Battery-Settings.extension")!)
             }
-            .font(AppStyle.Typography.caption)
-            .buttonStyle(.bordered)
-            .controlSize(.mini)
+        }
+    }
+}
+
+/// Reusable warning banner layout component for popovers
+struct WarningBannerView<Action: View>: View {
+    let iconName: String
+    let message: String
+    let lineLimit: Int?
+    let action: Action
+
+    init(
+        iconName: String = "exclamationmark.triangle.fill",
+        message: String,
+        lineLimit: Int? = nil,
+        @ViewBuilder action: () -> Action
+    ) {
+        self.iconName = iconName
+        self.message = message
+        self.lineLimit = lineLimit
+        self.action = action()
+    }
+
+    var body: some View {
+        HStack(spacing: AppStyle.Spacing.standard) {
+            Image(systemName: iconName)
+                .font(.system(size: AppStyle.IconSize.compact))
+            Text(message)
+                .font(AppStyle.Typography.caption)
+                .lineLimit(lineLimit)
+            Spacer()
+            action
+                .font(AppStyle.Typography.caption)
+                .buttonStyle(.bordered)
+                .controlSize(.mini)
         }
         .foregroundStyle(.orange)
     }

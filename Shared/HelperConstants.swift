@@ -56,4 +56,7 @@ enum HelperConstants {
     static let ledGreen: UInt8 = 0x03
     /// Orange LED (actively charging / discharging)
     static let ledOrange: UInt8 = 0x04
+
+    /// Standard SMC keys monitored in diagnostic dumps
+    static let diagnosticSMCKeys = ["CHTE", "CHIE", "CH0B", "CH0C", "CH0I", "CH0J", "ACLC"]
 }
